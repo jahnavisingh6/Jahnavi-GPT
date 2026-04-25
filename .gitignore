@@ -1,0 +1,20 @@
+# dependencies
+/node_modules
+
+# next
+/.next
+/out
+
+# build
+/build
+
+# misc
+.DS_Store
+*.log
+
+# local env
+.env*.local
+.env
+
+# typescript
+tsconfig.tsbuildinfo
