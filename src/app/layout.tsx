@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Jahnavi GPT",
   description:
-    "A friendly personal chatbot that answers questions about Jahnavi using grounded knowledge.",
+    "A cozy voxel garden chatbot that answers questions about Jahnavi using grounded knowledge.",
 };
 
 export default function RootLayout({
@@ -16,7 +16,19 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 pb-12 pt-5 sm:px-6 lg:px-8">
+        <div className="ambient-scene" aria-hidden="true">
+          <span className="pixel-cloud pixel-cloud--one" />
+          <span className="pixel-cloud pixel-cloud--two" />
+          <span className="pixel-cloud pixel-cloud--three" />
+          <span className="pixel-cloud pixel-cloud--four" />
+          <span className="pixel-cloud pixel-cloud--five" />
+          <span className="ambient-tree ambient-tree--one" />
+          <span className="ambient-tree ambient-tree--two" />
+          <span className="ambient-tree ambient-tree--three" />
+          <span className="ambient-flower ambient-flower--one" />
+          <span className="ambient-flower ambient-flower--two" />
+        </div>
+        <div className="page-shell mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 pb-12 pt-5 sm:px-6 lg:px-8">
           <header className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-full px-5 py-3">
             <Link href="/" className="flex items-center gap-3">
               <div className="brand-mark flex h-11 w-11 items-center justify-center text-sm font-semibold">
@@ -26,7 +38,7 @@ export default function RootLayout({
                 <p className="kicker">
                   Jahnavi GPT
                 </p>
-                <p className="text-sm text-[var(--muted)]">Friendly personal chatbot</p>
+                <p className="text-sm text-[var(--muted)]">Cozy personal chatbot</p>
               </div>
             </Link>
 

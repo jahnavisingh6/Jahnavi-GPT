@@ -1,6 +1,12 @@
 "use client";
 
-import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type {
   ChatApiResponse,
   ChatUsageStatus,
@@ -17,12 +23,14 @@ type TranscriptMessage = {
 function AssistantAvatar() {
   return (
     <div className="bot-avatar" aria-hidden="true">
-      <span className="bot-avatar__antenna" />
+      <span className="bot-avatar__ear bot-avatar__ear--left" />
+      <span className="bot-avatar__ear bot-avatar__ear--right" />
       <span className="bot-avatar__face">
         <span className="bot-avatar__eye" />
         <span className="bot-avatar__eye" />
-        <span className="bot-avatar__smile" />
+        <span className="bot-avatar__mouth" />
       </span>
+      <span className="bot-avatar__blossom" />
     </div>
   );
 }
@@ -69,13 +77,27 @@ export function ChatPanel({
     {
       role: "assistant",
       content:
-        "Hi, I am Jahnavi Bot. Ask me about Jahnavi's projects, skills, background, interests, or what she is excited to build next.",
+        "Hi, I am Jahnavi Bot. Ask me about Jahnavi's projects, background, interests, favorites, or random little details from her notes.",
     },
   ]);
   const [error, setError] = useState("");
   const [usage, setUsage] = useState<ChatUsageStatus | null>(null);
   const [isSending, setIsSending] = useState(false);
+  const chatWindowRef = useRef<HTMLDivElement | null>(null);
   const isSendingRef = useRef(false);
+  const hasConversationStarted = messages.length > 1 || isSending;
+
+  useEffect(() => {
+    const animationFrame = window.requestAnimationFrame(() => {
+      if (!chatWindowRef.current) {
+        return;
+      }
+
+      chatWindowRef.current.scrollTop = chatWindowRef.current.scrollHeight;
+    });
+
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [messages, isSending]);
 
   async function sendMessage(question: string) {
     const trimmed = question.trim();
@@ -179,7 +201,12 @@ export function ChatPanel({
         </p>
       ) : null}
 
-      <div className="chat-window mt-4 space-y-3 rounded-[18px] p-3">
+      <div
+        ref={chatWindowRef}
+        className={`chat-window mt-4 space-y-3 rounded-[18px] p-3 ${
+          hasConversationStarted ? "chat-window--expanded" : "chat-window--idle"
+        }`}
+      >
         {messages.map((message, index) => (
           <div
             key={`${message.role}-${index}`}

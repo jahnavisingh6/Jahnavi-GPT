@@ -18,8 +18,11 @@ export const SAMPLE_QUESTIONS = [
 export const FALLBACK_ANSWER =
   "I do not have that in my notes yet! Let me check with Jahnavi so she can update me or add that detail soon :)";
 
+export const GREETING_ANSWER =
+  "Hi!! What would you like to know about Jahnavi today?";
+
 export const ADMIN_COOKIE_NAME = "jahnavi_gpt_admin";
 export const SESSION_COOKIE_NAME = "jahnavi_gpt_session";
 export const MAX_CONTEXT_CHUNKS = 5;
 export const MIN_RETRIEVAL_SIMILARITY = 0.2;
-export const DEFAULT_DAILY_MESSAGE_LIMIT = 20;
+export const DEFAULT_DAILY_MESSAGE_LIMIT = 100;

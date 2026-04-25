@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   FALLBACK_ANSWER,
+  GREETING_ANSWER,
   MAX_CONTEXT_CHUNKS,
   MIN_RETRIEVAL_SIMILARITY,
 } from "@/lib/constants";
@@ -49,6 +50,18 @@ function dedupeSources(matches: ChunkMatch[]) {
   }
 
   return [...sourceMap.values()];
+}
+
+function isGreetingMessage(message: string) {
+  const normalized = message
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return /^(hi+|hello+|hey+|heyy+|yo)( there| jahnavi bot| bot)?$/.test(
+    normalized,
+  ) || /^good (morning|afternoon|evening)$/.test(normalized);
 }
 
 function normalizeImportedTitle(text: string, fallback: string) {
@@ -526,6 +539,24 @@ export async function createChatReply({
     role: "user",
     content: message,
   });
+
+  if (isGreetingMessage(message)) {
+    await insertChatMessage({
+      threadId: thread.id,
+      sessionId,
+      role: "assistant",
+      content: GREETING_ANSWER,
+      sources: [],
+      isFallback: false,
+    });
+
+    return {
+      threadId: thread.id,
+      answer: GREETING_ANSWER,
+      sources: [],
+      usage: await getSessionUsageStatus(sessionId),
+    };
+  }
 
   const matches = await retrieveRelevantChunks(message);
   const sources = dedupeSources(matches);
