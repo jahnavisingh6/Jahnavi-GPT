@@ -230,18 +230,6 @@ export function ChatPanel({
               <p className="mt-2 whitespace-pre-wrap text-sm leading-7">
                 {message.content}
               </p>
-              {message.sources?.length ? (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {message.sources.map((source) => (
-                    <span
-                      key={`${source.entryId}-${source.title}`}
-                      className="source-chip rounded-full px-3 py-1 text-xs font-medium"
-                    >
-                      {source.category}: {source.title}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
             </article>
           </div>
         ))}
