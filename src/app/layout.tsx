@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Jahnavi GPT",
   description:
-    "A cozy voxel garden chatbot that answers questions about Jahnavi using grounded knowledge.",
+    "A cozy Minecraft-inspired garden chatbot that answers questions about Jahnavi using grounded knowledge.",
 };
 
 export default function RootLayout({

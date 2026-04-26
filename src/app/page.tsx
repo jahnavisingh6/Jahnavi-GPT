@@ -41,7 +41,7 @@ export default function HomePage() {
             </h1>
             <p className="mt-4 text-sm leading-7 text-[var(--muted)]">
               Ask about her projects, skills, interests, background, or collaboration
-              style inside a soft little voxel world.
+              style inside a soft little Minecraft-inspired world.
             </p>
 
             <div className="mt-4 grid gap-2">
