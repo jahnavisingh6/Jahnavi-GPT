@@ -53,9 +53,21 @@ export type ChatThreadRecord = {
   last_question_at: string;
 };
 
+export type ChatSessionRecord = {
+  session_id: string;
+  visitor_label: string;
+  first_seen_at: string;
+  last_seen_at: string;
+};
+
 export type ConversationBundle = {
   thread: ChatThreadRecord;
   messages: ChatMessageRecord[];
+};
+
+export type ConversationSessionGroup = {
+  session: ChatSessionRecord;
+  bundles: ConversationBundle[];
 };
 
 export type KnowledgeInput = {
