@@ -30,6 +30,13 @@ create table if not exists public.chat_threads (
   last_question_at timestamptz not null default now()
 );
 
+create table if not exists public.chat_sessions (
+  session_id text primary key,
+  visitor_label text not null,
+  first_seen_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now()
+);
+
 create table if not exists public.chat_messages (
   id uuid primary key default gen_random_uuid(),
   thread_id uuid references public.chat_threads(id) on delete cascade not null,
@@ -55,11 +62,83 @@ create index if not exists knowledge_chunks_entry_idx
 create index if not exists chat_threads_session_idx
   on public.chat_threads (session_id, last_question_at desc);
 
+create index if not exists chat_sessions_last_seen_idx
+  on public.chat_sessions (last_seen_at desc);
+
 create index if not exists chat_messages_session_idx
   on public.chat_messages (session_id, created_at desc);
 
 create index if not exists chat_messages_thread_idx
   on public.chat_messages (thread_id, created_at asc);
+
+insert into public.chat_sessions (
+  session_id,
+  visitor_label,
+  first_seen_at,
+  last_seen_at
+)
+select
+  seen.session_id,
+  'Visitor ' || substring(seen.session_id from 1 for 8),
+  min(seen.first_seen_at),
+  max(seen.last_seen_at)
+from (
+  select
+    session_id,
+    created_at as first_seen_at,
+    last_question_at as last_seen_at
+  from public.chat_threads
+  union all
+  select
+    session_id,
+    created_at as first_seen_at,
+    created_at as last_seen_at
+  from public.chat_messages
+) as seen
+where seen.session_id is not null and seen.session_id <> ''
+group by seen.session_id
+on conflict (session_id) do update
+set
+  first_seen_at = least(
+    public.chat_sessions.first_seen_at,
+    excluded.first_seen_at
+  ),
+  last_seen_at = greatest(
+    public.chat_sessions.last_seen_at,
+    excluded.last_seen_at
+  );
+
+drop view if exists public.chat_session_overview;
+
+create view public.chat_session_overview as
+select
+  sessions.session_id,
+  sessions.visitor_label,
+  sessions.first_seen_at,
+  greatest(
+    sessions.last_seen_at,
+    coalesce(max(threads.last_question_at), sessions.last_seen_at),
+    coalesce(max(messages.created_at), sessions.last_seen_at)
+  ) as latest_activity_at,
+  count(distinct threads.id)::integer as conversation_count,
+  count(messages.id)::integer as message_count,
+  (
+    select latest_threads.title
+    from public.chat_threads as latest_threads
+    where latest_threads.session_id = sessions.session_id
+    order by latest_threads.last_question_at desc
+    limit 1
+  ) as latest_conversation_title
+from public.chat_sessions as sessions
+left join public.chat_threads as threads
+  on threads.session_id = sessions.session_id
+left join public.chat_messages as messages
+  on messages.thread_id = threads.id
+group by
+  sessions.session_id,
+  sessions.visitor_label,
+  sessions.first_seen_at,
+  sessions.last_seen_at;
 
 create or replace function public.set_updated_at()
 returns trigger

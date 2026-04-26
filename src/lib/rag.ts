@@ -11,9 +11,11 @@ import { embedTexts, generateGroundedAnswer } from "@/lib/nvidia";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type {
   ChatMessageRecord,
+  ChatSessionRecord,
   ChatThreadRecord,
   ChunkMatch,
   ConversationBundle,
+  ConversationSessionGroup,
   KnowledgeImportInput,
   KnowledgeImportResult,
   KnowledgeEntryRecord,
@@ -33,6 +35,10 @@ function toTokenEstimate(text: string) {
 
 function toThreadTitle(message: string) {
   return message.length <= 72 ? message : `${message.slice(0, 69)}...`;
+}
+
+function toVisitorLabel(sessionId: string) {
+  return `Visitor ${sessionId.slice(0, 8)}`;
 }
 
 function dedupeSources(matches: ChunkMatch[]) {
@@ -414,6 +420,41 @@ export async function assertSessionWithinLimit(sessionId: string) {
   return count < getDailyMessageLimit();
 }
 
+async function upsertChatSession(sessionId: string) {
+  const supabase = getSupabaseAdmin();
+  const timestamp = new Date().toISOString();
+
+  const { error: insertError } = await supabase
+    .from("chat_sessions")
+    .upsert(
+      [
+        {
+          session_id: sessionId,
+          visitor_label: toVisitorLabel(sessionId),
+          first_seen_at: timestamp,
+          last_seen_at: timestamp,
+        },
+      ],
+      {
+        onConflict: "session_id",
+        ignoreDuplicates: true,
+      },
+    );
+
+  if (insertError) {
+    throw new Error(insertError.message);
+  }
+
+  const { error: updateError } = await supabase
+    .from("chat_sessions")
+    .update({ last_seen_at: timestamp })
+    .eq("session_id", sessionId);
+
+  if (updateError) {
+    throw new Error(updateError.message);
+  }
+}
+
 async function getOrCreateThread(sessionId: string, threadId: string | null, seed: string) {
   const supabase = getSupabaseAdmin();
 
@@ -526,6 +567,8 @@ export async function createChatReply({
   message: string;
   threadId: string | null;
 }) {
+  await upsertChatSession(sessionId);
+
   const allowed = await assertSessionWithinLimit(sessionId);
 
   if (!allowed) {
@@ -648,5 +691,82 @@ export async function listConversationBundles(limit = 20) {
   return typedThreads.map((thread) => ({
     thread,
     messages: groupedMessages.get(thread.id) ?? [],
+  }));
+}
+
+export async function listConversationSessionGroups(
+  limit = 20,
+): Promise<ConversationSessionGroup[]> {
+  const supabase = getSupabaseAdmin();
+  const { data: sessions, error: sessionError } = await supabase
+    .from("chat_sessions")
+    .select("*")
+    .order("last_seen_at", { ascending: false })
+    .limit(limit);
+
+  if (sessionError) {
+    throw new Error(sessionError.message);
+  }
+
+  const typedSessions = (sessions ?? []) as ChatSessionRecord[];
+
+  if (!typedSessions.length) {
+    return [];
+  }
+
+  const sessionIds = typedSessions.map((session) => session.session_id);
+  const { data: threads, error: threadError } = await supabase
+    .from("chat_threads")
+    .select("*")
+    .in("session_id", sessionIds)
+    .order("last_question_at", { ascending: false });
+
+  if (threadError) {
+    throw new Error(threadError.message);
+  }
+
+  const typedThreads = (threads ?? []) as ChatThreadRecord[];
+  const threadIds = typedThreads.map((thread) => thread.id);
+  let typedMessages: ChatMessageRecord[] = [];
+
+  if (threadIds.length) {
+    const { data: messages, error: messageError } = await supabase
+      .from("chat_messages")
+      .select("*")
+      .in("thread_id", threadIds)
+      .order("created_at", { ascending: true });
+
+    if (messageError) {
+      throw new Error(messageError.message);
+    }
+
+    typedMessages = (messages ?? []) as ChatMessageRecord[];
+  }
+
+  const groupedMessages = new Map<string, ChatMessageRecord[]>();
+
+  for (const message of typedMessages) {
+    const bucket = groupedMessages.get(message.thread_id) ?? [];
+    bucket.push({
+      ...message,
+      sources: Array.isArray(message.sources) ? message.sources : [],
+    });
+    groupedMessages.set(message.thread_id, bucket);
+  }
+
+  const groupedBundles = new Map<string, ConversationBundle[]>();
+
+  for (const thread of typedThreads) {
+    const bucket = groupedBundles.get(thread.session_id) ?? [];
+    bucket.push({
+      thread,
+      messages: groupedMessages.get(thread.id) ?? [],
+    });
+    groupedBundles.set(thread.session_id, bucket);
+  }
+
+  return typedSessions.map((session) => ({
+    session,
+    bundles: groupedBundles.get(session.session_id) ?? [],
   }));
 }

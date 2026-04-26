@@ -63,8 +63,10 @@ Run [`supabase/schema.sql`](./supabase/schema.sql) to create:
 
 - `knowledge_entries`
 - `knowledge_chunks`
+- `chat_sessions`
 - `chat_threads`
 - `chat_messages`
+- `chat_session_overview` view for visitor/session grouping
 - `match_knowledge_chunks(...)` RPC for retrieval
 
 ## Notes
