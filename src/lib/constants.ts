@@ -23,6 +23,6 @@ export const GREETING_ANSWER =
 
 export const ADMIN_COOKIE_NAME = "jahnavi_gpt_admin";
 export const SESSION_COOKIE_NAME = "jahnavi_gpt_session";
-export const MAX_CONTEXT_CHUNKS = 5;
+export const MAX_CONTEXT_CHUNKS = 8;
 export const MIN_RETRIEVAL_SIMILARITY = 0.2;
 export const DEFAULT_DAILY_MESSAGE_LIMIT = 100;
