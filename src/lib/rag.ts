@@ -70,6 +70,58 @@ function isGreetingMessage(message: string) {
   ) || /^good (morning|afternoon|evening)$/.test(normalized);
 }
 
+function normalizeQuestionText(question: string) {
+  return question.toLowerCase().replace(/[^a-z0-9\s]/g, " ");
+}
+
+function getQuestionCategoryPriority(question: string) {
+  const normalized = normalizeQuestionText(question);
+
+  if (/\b(project|projects|built|build|building|portfolio|app|apps)\b/.test(normalized)) {
+    return ["Projects", "Resume", "FAQ"];
+  }
+
+  if (
+    /\b(collaborat|work with|working with|team|teams|communication|communicate|style|environment)\b/.test(
+      normalized,
+    )
+  ) {
+    return ["Preferences", "Skills", "FAQ", "Resume"];
+  }
+
+  if (
+    /\b(interest|interests|hobb|outside work|free time|like|likes|favorite|favorites|rn|currently|right now)\b/.test(
+      normalized,
+    )
+  ) {
+    return ["Hobbies", "Bio", "FAQ"];
+  }
+
+  if (/\b(introduce|intro|who is|about|describe|background)\b/.test(normalized)) {
+    return ["Bio", "Resume", "FAQ", "Hobbies"];
+  }
+
+  return [];
+}
+
+function isStandaloneQuestion(question: string) {
+  const normalized = normalizeQuestionText(question).trim();
+
+  if (
+    /\b(jahnavi|project|projects|collaborat|interest|interests|hobb|introduce|background|skills|resume|favorite|favorites)\b/.test(
+      normalized,
+    )
+  ) {
+    return true;
+  }
+
+  if (/^(what|who|how|why|where|when|tell|describe|list|give)\b/.test(normalized)) {
+    return true;
+  }
+
+  return false;
+}
+
 function normalizeImportedTitle(text: string, fallback: string) {
   const cleaned = text
     .replace(/^#+\s*/, "")
@@ -352,9 +404,27 @@ async function retrieveRelevantChunks(question: string) {
     throw new Error(error.message);
   }
 
-  return ((data ?? []) as ChunkMatch[]).filter(
+  const matches = ((data ?? []) as ChunkMatch[]).filter(
     (match) => match.similarity >= MIN_RETRIEVAL_SIMILARITY,
   );
+  const categoryPriority = getQuestionCategoryPriority(question);
+
+  if (!categoryPriority.length) {
+    return matches;
+  }
+
+  return matches.sort((left, right) => {
+    const leftIndex = categoryPriority.indexOf(left.category);
+    const rightIndex = categoryPriority.indexOf(right.category);
+    const leftRank = leftIndex === -1 ? categoryPriority.length : leftIndex;
+    const rightRank = rightIndex === -1 ? categoryPriority.length : rightIndex;
+
+    if (leftRank !== rightRank) {
+      return leftRank - rightRank;
+    }
+
+    return right.similarity - left.similarity;
+  });
 }
 
 async function countRecentUserMessages(sessionId: string) {
@@ -605,9 +675,9 @@ export async function createChatReply({
   const sources = dedupeSources(matches);
   const promptHistory = await listPromptHistory(thread.id);
   const historyWithoutLatestQuestion =
-    promptHistory[promptHistory.length - 1]?.role === "user"
+    !isStandaloneQuestion(message) && promptHistory[promptHistory.length - 1]?.role === "user"
       ? promptHistory.slice(0, -1)
-      : promptHistory;
+      : [];
 
   let answer = FALLBACK_ANSWER;
   let isFallback = true;
