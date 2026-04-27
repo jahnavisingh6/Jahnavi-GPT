@@ -388,10 +388,14 @@ export async function getPublicKnowledgeMap() {
 }
 
 async function retrieveRelevantChunks(question: string) {
+  const categoryPriority = getQuestionCategoryPriority(question);
+  const categoryMatches = categoryPriority[0]
+    ? await retrieveCategoryEntryContexts(categoryPriority[0])
+    : [];
   const [queryEmbedding] = await embedTexts([question], "query");
 
   if (!queryEmbedding?.length) {
-    return [];
+    return categoryMatches;
   }
 
   const supabase = getSupabaseAdmin();
@@ -407,13 +411,12 @@ async function retrieveRelevantChunks(question: string) {
   const matches = ((data ?? []) as ChunkMatch[]).filter(
     (match) => match.similarity >= MIN_RETRIEVAL_SIMILARITY,
   );
-  const categoryPriority = getQuestionCategoryPriority(question);
 
   if (!categoryPriority.length) {
     return matches;
   }
 
-  return matches.sort((left, right) => {
+  const sortedMatches = matches.sort((left, right) => {
     const leftIndex = categoryPriority.indexOf(left.category);
     const rightIndex = categoryPriority.indexOf(right.category);
     const leftRank = leftIndex === -1 ? categoryPriority.length : leftIndex;
@@ -425,6 +428,37 @@ async function retrieveRelevantChunks(question: string) {
 
     return right.similarity - left.similarity;
   });
+  const categoryEntryIds = new Set(categoryMatches.map((match) => match.entry_id));
+  const nonDuplicateMatches = sortedMatches.filter(
+    (match) => !categoryEntryIds.has(match.entry_id),
+  );
+
+  return [...categoryMatches, ...nonDuplicateMatches].slice(0, 12);
+}
+
+async function retrieveCategoryEntryContexts(category: string) {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("knowledge_entries")
+    .select("id, category, title, body")
+    .eq("is_public", true)
+    .eq("category", category)
+    .order("updated_at", { ascending: false })
+    .limit(12);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return ((data ?? []) as KnowledgeEntryRecord[]).map((entry) => ({
+    id: entry.id,
+    entry_id: entry.id,
+    category: entry.category,
+    title: entry.title,
+    content: entry.body,
+    chunk_index: 0,
+    similarity: 1,
+  })) satisfies ChunkMatch[];
 }
 
 async function countRecentUserMessages(sessionId: string) {
